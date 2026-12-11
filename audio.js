@@ -72,7 +72,7 @@ const AudioEngine = (() => {
     // HONEST POLICY: never claim Dari/Persian TTS. Browsers lack reliable
     // fa voices; a wrong-accent robotic voice would teach the wrong sound.
     if (lang === 'fa' || lang === 'fa-AF' || lang === 'fa-IR' || lang === 'ps') return false;
-    return true; // en / de etc. — broadly supported
+    return ttsVoices.some(v => v.localService === true && v.lang && v.lang.toLowerCase().startsWith(lang.toLowerCase().slice(0, 2)));
   }
 
   function speak(text, lang) {
@@ -81,13 +81,14 @@ const AudioEngine = (() => {
         const u = new SpeechSynthesisUtterance(text);
         u.lang = lang === 'en' ? 'en-US' : lang === 'de' ? 'de-DE' : lang;
         u.rate = 0.85;            // slow + clear for a child
-        const match = ttsVoices.find((v) => v.lang && v.lang.toLowerCase().startsWith(u.lang.toLowerCase().slice(0, 2)));
-        if (match) u.voice = match;
+        const match = ttsVoices.find((v) => v.localService === true && v.lang && v.lang.toLowerCase().startsWith(u.lang.toLowerCase().slice(0, 2)));
+        if (!match) return resolve(false);
+        u.voice = match;
         u.onend = () => resolve(true);
         u.onerror = () => resolve(false);
         window.speechSynthesis.cancel();
         window.speechSynthesis.speak(u);
-        setTimeout(() => resolve(true), 4000); // safety
+        setTimeout(() => resolve(false), 4000); // safety
       } catch (_) { resolve(false); }
     });
   }
@@ -126,7 +127,7 @@ const AudioEngine = (() => {
   async function voice(label, lang, isL2) {
     if (!label) return { mode: 'tone' };
     // 1) real recording
-    if (label.audio && !missing[label.audio]) {
+    if (false && label.audio) {
       const played = await tryFile(label.audio);
       if (played) return { mode: 'recording' };
     }
