@@ -1,126 +1,81 @@
-/* Sahar — service worker.  Cache-first, offline-first.
- * After the first visit, the whole app + demo pack runs at ZERO internet.
- * Makes NO external network calls (privacy by default — ARCHITECTURE §0/§8).
- * Bump CACHE to ship an update; old caches are retired atomically on activate.
- */
-const CACHE = 'sahar-v25'; // v25: E2E fixes — tap-advance lock (no card-skip/crash), band-scoped garden count, navigation-only offline fallback, local-date Leitner, honest audio timeout
-
-const APP_SHELL = [
-  './',
-  './index.html',
-  './styles.css',
-  './app.js',
-  './mascot.js',
-  './manifest.webmanifest',
-  './teacher.html',
-  // SAHAR-V3 CORE slice #1: local-first child profiles + the child-visible
-  // garden (profiles.js/profiles.css).
-  './profiles.js',
-  './profiles.css',
-  // the selectable "Storybook" skin (Kanoon-inspired theme layer) — precached
-  // so the chosen look also works fully offline (themes/kanoon/INSPIRATION.md)
-  './themes/kanoon/kanoon.css',
-  './themes/kanoon/kanoon.js',
-  // real PNG icon set (installability: manifest + apple-touch-icon need these
-  // to actually be fetchable offline, not just declared)
-  './icons/icon-192-any.png',
-  './icons/icon-192-maskable.png',
-  './icons/icon-512-any.png',
-  './icons/icon-512-maskable.png',
-  './icons/apple-touch-icon.png',
-  // Vazirmatn, self-hosted (design fix: was declared in styles.css with no
-  // file behind it, so offline reloads silently fell back to Segoe UI).
-  './fonts/vazirmatn-arabic-400-normal.woff2',
-  './fonts/vazirmatn-arabic-700-normal.woff2',
-  './fonts/vazirmatn-latin-400-normal.woff2',
-  './fonts/vazirmatn-latin-700-normal.woff2',
-  './fonts/vazirmatn-latin-ext-400-normal.woff2',
-  './fonts/vazirmatn-latin-ext-700-normal.woff2',
-  // Estedad, self-hosted (the kanoon skin's heading-only display face —
-  // themes/kanoon/INSPIRATION.md/kanoon.css §0), heavy weight, arabic+latin
-  // subset only (~38 KB total)
-  './fonts/estedad-arabic-800-normal.woff2',
-  './fonts/estedad-latin-800-normal.woff2',
-  // audio-first bootstrap slice (SAHAR-COVERAGE §6.5)
-  './bootstrap.html',
-  './bootstrap.css',
-  './bootstrap.js',
-  './bootstrap-core.js',
-  './pictures.js',
-  './audio.js',
-  // the language-course pack (bootstrap.js flow — deliberately not in the
-  // age-band manifest, so it is precached explicitly here)
-  './content/lc-fa-en-first-words.json',
-  // the single-source age-band pack manifest itself; every band's tier-1
-  // Leitner pack is precached from it at install (see below) rather than
-  // being duplicated in this list — add a pack = edit the manifest only.
-  './content/packs.manifest.json'
+/* Sahar adult-review runtime. Cache only the explicitly reviewed static app files. */
+const SCOPE = new URL(self.registration.scope);
+const PREFIX = 'sahar-adult-review:' + SCOPE.pathname + ':';
+const CACHE = PREFIX + '1';
+const ASSETS = [
+  "./",
+  "./index.html",
+  "./styles.css",
+  "./app.js",
+  "./mascot.js",
+  "./manifest.webmanifest",
+  "./teacher.html",
+  "./profiles.js",
+  "./profiles.css",
+  "./themes/kanoon/kanoon.css",
+  "./themes/kanoon/kanoon.js",
+  "./icons/icon-192-any.png",
+  "./icons/icon-192-maskable.png",
+  "./icons/icon-512-any.png",
+  "./icons/icon-512-maskable.png",
+  "./icons/apple-touch-icon.png",
+  "./fonts/vazirmatn-arabic-400-normal.woff2",
+  "./fonts/vazirmatn-arabic-700-normal.woff2",
+  "./fonts/vazirmatn-latin-400-normal.woff2",
+  "./fonts/vazirmatn-latin-700-normal.woff2",
+  "./fonts/vazirmatn-latin-ext-400-normal.woff2",
+  "./fonts/vazirmatn-latin-ext-700-normal.woff2",
+  "./fonts/estedad-arabic-800-normal.woff2",
+  "./fonts/estedad-latin-800-normal.woff2",
+  "./bootstrap.html",
+  "./bootstrap.css",
+  "./bootstrap.js",
+  "./bootstrap-core.js",
+  "./pictures.js",
+  "./audio.js",
+  "./content/lc-fa-en-first-words.json",
+  "./content/packs.manifest.json",
+  "./content/t1-literacy-first-letters.json",
+  "./content/t1-literacy-first-words.json",
+  "./content/t1-numeracy-counting-0-20.json",
+  "./content/t1-numeracy-shapes-patterns.json",
+  "./content/t1-science-living-things.json",
+  "./content/t1-science-day-and-night.json",
+  "./content/t1-thinking-what-is-a-question.json",
+  "./content/t1-thinking-fact-vs-guess.json",
+  "./content/t1-life-healthy-and-safe.json",
+  "./content/tier1-demo.json",
+  "./content/t2-literacy-reading-sentences.json",
+  "./content/t2-numeracy-add-subtract.json",
+  "./content/t2-thinking-fact-vs-opinion.json",
+  "./content/t2-science-plants-habitats.json"
 ];
-
-self.addEventListener('install', (event) => {
-  // Precache the shell + the demo pack so the first offline open works, then
-  // best-effort precache every draft/real audio file listed in the manifest
-  // that tools/generate-draft-audio.py keeps in sync (audio/RECORDING-MANIFEST.md
-  // explains how real recordings replace these in place). Audio precache is
-  // wrapped separately so a slow/failed fetch of one clip never breaks the
-  // core app shell install.
-  event.waitUntil(
-    caches.open(CACHE).then(async (c) => {
-      await c.addAll(APP_SHELL);
-      // Content packs: derived from the single-source age-band manifest (no
-      // hardcoded pack list here). Required for offline use, so this is part
-      // of waitUntil — a failure fails the install and the browser retries,
-      // exactly like any APP_SHELL entry. The manifest was just precached
-      // above, so read it back from the open cache.
-      try {
-        const manRes = await c.match('./content/packs.manifest.json');
-        if (manRes) {
-          const manifest = await manRes.json();
-          const packUrls = (manifest.bands || [])
-            .flatMap((b) => (b.packs || []).map((p) => './content/' + p.file));
-          if (packUrls.length) await c.addAll(packUrls);
-        }
-      } catch (_) { /* runtime cache-on-fetch (below) still covers packs later */ }
-      try {
-        const res = await fetch('./audio/audio-manifest.json');
-        if (res && res.ok) {
-          const files = await res.json();
-          const urls = files.map((p) => './' + p);
-          await c.addAll(urls);
-        }
-      } catch (_) { /* offline-first best effort: runtime cache-on-fetch below still covers it later */ }
-      return self.skipWaiting();
-    })
-  );
+const URLS = new Set(ASSETS.map(path => new URL(path, SCOPE).href));
+self.addEventListener('install', event => {
+  event.waitUntil(caches.open(CACHE).then(async cache => {
+    const responses = await Promise.all(ASSETS.map(async path => {
+      const url = new URL(path, SCOPE).href;
+      const response = await fetch(url, {redirect:'error',cache:'reload',credentials:'omit'});
+      if (!response.ok || response.url !== url) throw new Error('Review asset unavailable: ' + path);
+      return [url,response];
+    }));
+    await Promise.all(responses.map(([url,response])=>cache.put(url,response)));
+    await self.skipWaiting();
+  }));
 });
-
-self.addEventListener('activate', (event) => {
-  // Drop any cache that isn't the current version.
-  event.waitUntil(
-    caches.keys().then((keys) =>
-      Promise.all(keys.filter((k) => k !== CACHE).map((k) => caches.delete(k)))
-    ).then(() => self.clients.claim())
-  );
+self.addEventListener('activate', event => {
+  event.waitUntil(caches.keys().then(keys => Promise.all(keys
+    .filter(key => key.startsWith(PREFIX) && key !== CACHE)
+    .map(key => caches.delete(key)))).then(() => self.clients.claim()));
 });
-
-self.addEventListener('fetch', (event) => {
-  const req = event.request;
-  if (req.method !== 'GET') return;            // never cache writes
-  event.respondWith(
-    caches.match(req).then((hit) => {
-      if (hit) return hit;                     // cache-first
-      // Same-origin only; we deliberately do not reach external hosts.
-      return fetch(req).then((res) => {
-        const copy = res.clone();
-        caches.open(CACHE).then((c) => c.put(req, copy)).catch(() => {});
-        return res;
-      }).catch(() =>
-        // Offline fallback: only serve the app shell for a page NAVIGATION.
-        // A failed JSON/image/font/audio request must NOT receive index.html's
-        // HTML — that would break JSON.parse / decoding and mask the real
-        // error. Non-navigation misses get a clean network-error instead.
-        req.mode === 'navigate' ? caches.match('./index.html') : Response.error()
-      );
-    })
-  );
+self.addEventListener('fetch', event => {
+  const request = event.request;
+  if (request.method !== 'GET' || !URLS.has(request.url)) return;
+  event.respondWith(caches.open(CACHE).then(async cache => {
+    const hit = await cache.match(request);
+    if (hit) return hit;
+    const response = await fetch(request,{redirect:'error',credentials:'omit'});
+    if (response.ok && response.url === request.url) await cache.put(request,response.clone());
+    return response;
+  }));
 });
