@@ -1,7 +1,7 @@
 {
-  "name": "Sahar — Learn to live, live to learn",
-  "short_name": "Sahar",
-  "description": "A free, offline-first learning world for girls denied school. Learn to live, live to learn.",
+  "name": "Sahar — Adult review",
+  "short_name": "Sahar Review",
+  "description": "Offline learning prototype for adult reviewers. Use fictional sample data only. Not a child release.",
   "start_url": "./index.html",
   "scope": "./",
   "display": "standalone",
@@ -10,7 +10,9 @@
   "theme_color": "#f4a259",
   "lang": "fa",
   "dir": "rtl",
-  "categories": ["education", "kids"],
+  "categories": [
+    "education"
+  ],
   "icons": [
     {
       "src": "./icons/icon-192-any.png",
