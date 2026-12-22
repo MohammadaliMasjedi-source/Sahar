@@ -205,6 +205,36 @@ required.** See [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md).
 
 ---
 
+## Using Sahar in other platforms
+
+Many out-of-school children are reached through systems that already exist, not through a new
+app. So Sahar's shipped packs can be exported, unchanged, into formats those systems take in.
+The exporter has no dependencies and is deterministic.
+
+```sh
+node tools/export/export.js        # -> dist/export/  (or: npm run export)
+```
+
+- **Kolibri** (Learning Equality): one HTML5 App zip per pack (`dist/export/kolibri/*.zip`), ready
+  for a Kolibri Studio upload or a ricecooker `HTMLZipFile`. Each zip has `index.html` at the root
+  and makes no network calls. It opens in Dari, right to left, and can switch to EN or DE.
+- **Paper or no device**: a printable worksheet for each pack in Dari, English and German
+  (`dist/export/worksheets/*.html`). It needs no JavaScript. Printing it, or saving it as a PDF from
+  the browser, gives a sheet suitable for teacher libraries such as **Darakht-e Danesh**.
+- **Kiwix, a USB stick or any static host**: `dist/export/offline-site/` is a fully relative
+  folder that can be fed directly to `zimwriterfs`. The `.zim` file itself is not built here,
+  because that needs zim-tools.
+
+H5P, SCORM 1.2, IMS Common Cartridge, the DDL submission route, and what each platform accepts
+(checked against the platforms' own docs) are covered in
+[`docs/INTEROP-PLATFORMS-2026-12-22.md`](docs/INTEROP-PLATFORMS-2026-12-22.md).
+
+The export only repackages packs that have already passed review. The unreviewed teen draft is
+never exported, and no words are changed. Changing content still goes through
+[`DO-NO-HARM.md`](DO-NO-HARM.md).
+
+---
+
 ## Ownership & License
 
 **Owner / copyright holder: Mohammadali Masjedi** — © 2026. Sahar is an independent,
