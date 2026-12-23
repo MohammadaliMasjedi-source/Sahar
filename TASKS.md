@@ -134,3 +134,27 @@ unregisters this app's storage in one tap, with one confirm step. Update `PRIVAC
 **DoD:** test (or scripted DOM check) proves every app storage key is gone after the action;
 docs updated; all suites green, output in the PR body.
 **Don't:** add any network call, analytics, or export feature here; don't touch pack content.
+
+### T-SAHAR-interop · Export to Kolibri HTML5 zip + printable worksheets [phase: p0 · size: M · status: CLAIMED (draft PR, branch `task/T-SAHAR-interop-export`)]
+**Context:** Sahar should be usable inside the education systems that already reach out-of-school
+children, such as Kolibri, Kiwix, Darakht-e Danesh Library and LMSs, and also on paper. The
+research is in `docs/INTEROP-PLATFORMS-2026-12-22.md`.
+**Done in the PR:** `tools/export/`, a dependency-free and deterministic exporter. For each shipped
+pack it produces one Kolibri HTML5 App zip and fa/en/de printable worksheets (no JS), plus an
+`offline-site/` folder that is ready as Kiwix input. Its tests are in `test/export.test.js` and run
+under `npm test`. It does no content changes, and the teen draft is excluded.
+**Follow-ups (code, open to contributors):**
+- SCORM 1.2 wrapper: add a generated `imsmanifest.xml` around the existing HTML5 app (see §6 of the
+  note).
+- A `.zim` build step on a machine with zim-tools. It is kept out of `npm test` because it is a new
+  dependency.
+**Human steps (not for contributors):** these are outward-facing and need the owner.
+- Upload the zips to a Kolibri Studio channel and set licence and metadata.
+- Submit the worksheets to DDL through a registered account.
+- Choose the Kiwix illustration and description.
+
+**Content-gate items it surfaced:** these go to the do-no-harm review, not to this card.
+- No Pashto.
+- `fa` has not had a native-Dari editor pass, which DDL's "accurately translated" criterion will ask
+  about.
+- An in-page "prototype" disclaimer worded for host platforms would be new caregiver-facing text.
