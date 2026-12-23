@@ -165,6 +165,29 @@ test('--no-audio: zips hold only index.html and reference no audio files', () =>
   }
 });
 
+test('refuses a non-empty output directory and leaves its files alone', () => {
+  const busy = path.join(tmp, 'busy');
+  fs.mkdirSync(busy);
+  fs.writeFileSync(path.join(busy, 'keep.txt'), 'keep');
+  assert.throws(() => exportAll(busy), /refusing to export/);
+  assert.deepEqual(fs.readdirSync(busy), ['keep.txt']);
+  assert.equal(fs.readFileSync(path.join(busy, 'keep.txt'), 'utf8'), 'keep');
+  assert.throws(() => exportAll(outA), /refusing to export/);
+});
+
+test('refuses an output path that is a file', () => {
+  const file = path.join(tmp, 'file');
+  fs.writeFileSync(file, 'keep');
+  assert.throws(() => exportAll(file), /refusing to export/);
+  assert.equal(fs.readFileSync(file, 'utf8'), 'keep');
+});
+
+test('accepts an existing empty output directory', () => {
+  const empty = path.join(tmp, 'empty');
+  fs.mkdirSync(empty);
+  assert.equal(exportAll(empty).packs.length, mA.packs.length);
+});
+
 fs.rmSync(tmp, { recursive: true, force: true });
 
 console.log(`\n${passed} passed, ${failed} failed`);

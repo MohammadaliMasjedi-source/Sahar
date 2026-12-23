@@ -10,6 +10,9 @@ npm run export                                            # same thing
 npm run test:export                                       # the exporter's tests
 ```
 
+The exporter never deletes anything. It stops if the output path already exists and is not an
+empty directory, so remove the old `dist/export` yourself before you export again.
+
 | Output | What it is | For |
 |---|---|---|
 | `kolibri/<packId>.zip` | HTML5 App: `index.html` at the zip root, inline fonts and SVG, plus the pack's draft `audio/*.mp3` (dropped with `--no-audio`) | Kolibri Studio upload or a ricecooker `HTMLZipFile` |

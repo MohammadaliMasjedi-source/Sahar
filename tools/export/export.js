@@ -50,7 +50,19 @@ function listPacks() {
 
 function safeName(packId) { return String(packId).replace(/[^\w.\-]/g, '_'); }
 
+/* The export never deletes anything. It writes only into a path that does not
+ * exist yet, or into an empty directory; anything else is refused, so a wrong
+ * --out (a home folder, the repo itself) cannot lose files. */
+function assertFreshOutDir(outDir) {
+  const st = fs.statSync(outDir, { throwIfNoEntry: false });
+  if (st && (!st.isDirectory() || fs.readdirSync(outDir).length > 0)) {
+    throw new Error('refusing to export: output path exists and is not an empty directory: ' + outDir +
+      ' (choose a new --out, or remove it yourself)');
+  }
+}
+
 function exportAll(outDir, opts = {}) {
+  assertFreshOutDir(outDir);
   const ctx = loadContext();
   ctx.noAudio = !!opts.noAudio;
   const packs = listPacks();
@@ -62,8 +74,6 @@ function exportAll(outDir, opts = {}) {
     written.push({ path: rel.split(path.sep).join('/'), bytes: Buffer.byteLength(data),
       sha256: crypto.createHash('sha256').update(data).digest('hex') });
   };
-  fs.rmSync(outDir, { recursive: true, force: true });
-
   const siteLinks = [];
   for (const { file, band, pack } of packs) {
     const id = safeName(pack.packId);
